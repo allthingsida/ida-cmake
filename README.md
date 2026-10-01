@@ -24,6 +24,8 @@ Both approaches are fully supported. Choose based on your preference!
 - CMake 3.27 or later
 - IDA SDK 9.2, 9.3, or 9.4 (set `IDASDK` environment variable, or pass `-DIDASDK=<path>` per build)
 - Visual Studio 2022 (Windows) / GCC/Clang (Linux/macOS)
+- Optional, to build Windows addons on Linux/macOS: Clang 19+ and xwin (see
+  [Windows Addons from Linux or macOS](#windows-addons-from-linux-or-macos-x64-and-arm64))
 
 > **Selecting an SDK per build:** `-DIDASDK=<path>` takes precedence over the `IDASDK`
 > environment variable, so you can build against an alternate SDK (e.g. a 9.4 working
@@ -406,6 +408,52 @@ against the SDK's `arm64_win_64` libraries automatically.
 (where it could not load), cross-built addons are **not** auto-deployed — they are written
 to `<build>/ida-addons/<arch>/` instead. Force deployment (e.g. when `IDABIN` points at a
 matching ARM64 IDA) with `-DIDA_FORCE_DEPLOY=ON`. Native builds deploy as usual.
+
+### Windows Addons from Linux or macOS (x64 and ARM64)
+
+Windows addons (x64, and ARM64 with SDK 9.4+) can be built on a Linux or macOS host with
+clang-cl and lld-link, against an MSVC CRT and Windows SDK downloaded by
+[xwin](https://github.com/Jake-Shadle/xwin). The output is a regular MSVC-ABI binary with
+the static CRT, the same as a Visual Studio build.
+
+**Prerequisites:**
+
+- **Clang 19 or newer** with lld and the LLVM tools (`clang-cl`, `lld-link`, `llvm-lib`,
+  `llvm-rc`, `llvm-mt`). On Debian/Ubuntu: `apt install clang-20 lld-20 llvm-20`; on macOS:
+  `brew install llvm lld`. Versioned names such as `clang-cl-20` are found automatically;
+  the newest one wins, and the other tools are taken from the same LLVM version.
+  The current MSVC STL refuses older Clang ("STL1000: expected Clang 19.0.0 or newer").
+- **Ninja** (`apt install ninja-build` / `brew install ninja`).
+- **An xwin splat** with the architectures you target:
+
+  ```bash
+  cargo install xwin   # or a release binary from the xwin GitHub page
+  xwin --accept-license --arch x86_64,aarch64 splat --output ~/xwin
+  ```
+
+  Add `--include-debug-libs` if you build Debug. xwin downloads the CRT and SDK from
+  Microsoft under Microsoft's license terms; ida-cmake ships none of it.
+
+**Usage:** pick the toolchain file for the target architecture. `XWIN_DIR` defaults to
+`~/xwin` and can be set as an environment variable or `-DXWIN_DIR=...`.
+
+```bash
+# x64
+cmake -G Ninja -B build-win-x64 -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_TOOLCHAIN_FILE=$IDASDK/ida-cmake/toolchains/x64-windows-clangcl.toolchain.cmake
+cmake --build build-win-x64
+
+# ARM64
+cmake -G Ninja -B build-win-arm64 -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_TOOLCHAIN_FILE=$IDASDK/ida-cmake/toolchains/arm64-windows-clangcl.toolchain.cmake
+cmake --build build-win-arm64
+```
+
+Like any cross build, the addons are **not** deployed into the host IDA. They are written
+to `<build>/ida-addons/<arch>/` (e.g. `build-win-x64/ida-addons/x64/myplugin.dll`), and
+`-DIDA_FORCE_DEPLOY=ON` overrides that. Release builds use ThinLTO, clang-cl's equivalent
+of `/GL`. To build all templates this way, run
+`IDA_CI_TOOLCHAIN=<toolchain file> cmake -P cmake/ci.cmake`.
 
 ## Examples
 

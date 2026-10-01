@@ -45,6 +45,10 @@ cmake/
 ├── utilities.cmake      # SDK version detection, environment validation
 ├── QtSupport.cmake      # Qt 6.8.2 building and detection
 └── agent.cmake          # Claude agent installation target
+toolchains/
+├── x64-windows-clangcl.toolchain.cmake    # Linux/macOS host -> Windows x64 (clang-cl + xwin)
+├── arm64-windows-clangcl.toolchain.cmake  # Linux/macOS host -> Windows ARM64
+└── windows-clangcl-xwin.cmake             # their shared body (XWIN_DIR, tools, flags)
 ```
 
 ### Interface Targets

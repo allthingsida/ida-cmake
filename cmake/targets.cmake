@@ -24,14 +24,15 @@ if(NOT TARGET ida_addon_base)
 endif()
 
 # Redirect a deploy directory to a local staging directory when cross-compiling,
-# so cross-built binaries (e.g. ARM64 addons built on an x64 host) are not
-# installed into the host IDA, where they could not load. Opt back in with
-# -DIDA_FORCE_DEPLOY=ON. Returns the effective directory via OUT_VAR.
+# so cross-built binaries (e.g. ARM64 addons built on an x64 host, or Windows
+# addons built on Linux) are not installed into the host IDA, where they could
+# not load. Opt back in with -DIDA_FORCE_DEPLOY=ON. Returns the effective
+# directory via OUT_VAR.
 function(_ida_apply_cross_deploy_guard OUT_VAR DEPLOY_DIR NAME QUIET)
     if(IDA_IS_CROSS_COMPILE AND NOT IDA_FORCE_DEPLOY)
         set(_staging "${CMAKE_BINARY_DIR}/ida-addons/${IDA_ARCH}")
         if(NOT QUIET)
-            message(STATUS "${NAME}: cross-compiling for ${IDA_ARCH}; skipping deploy, output -> ${_staging} (set -DIDA_FORCE_DEPLOY=ON to deploy anyway)")
+            message(STATUS "${NAME}: cross-compiling for ${IDA_PLATFORM_NAME}/${IDA_ARCH}; skipping deploy, output -> ${_staging} (set -DIDA_FORCE_DEPLOY=ON to deploy anyway)")
         endif()
         set(${OUT_VAR} "${_staging}" PARENT_SCOPE)
     else()
@@ -142,6 +143,10 @@ endfunction()
 
 # Helper function to generate VS Code launch.json
 function(_ida_generate_vscode_config TARGET PROGRAM ARGS WORKING_DIR)
+    # A cross-built addon cannot be launched on this host.
+    if(IDA_IS_CROSS_COMPILE)
+        return()
+    endif()
     set(VSCODE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.vscode")
     if(NOT EXISTS "${VSCODE_DIR}/launch.json")
         file(MAKE_DIRECTORY ${VSCODE_DIR})

@@ -28,6 +28,10 @@ You must open and read those files above to answer the user correctly to answer 
   Cross-build on an x64 host with `cmake -B build -A ARM64 -DIDASDK=/path/to/idasdk94`.
   Cross-built addons are not auto-deployed (they go to `<build>/ida-addons/<arch>/`);
   override with `-DIDA_FORCE_DEPLOY=ON`.
+- **Windows addons from Linux/macOS:** clang-cl + lld-link + an xwin splat (Clang 19+).
+  `cmake -G Ninja -B build-win -DCMAKE_TOOLCHAIN_FILE=$IDASDK/ida-cmake/toolchains/x64-windows-clangcl.toolchain.cmake`
+  (or `arm64-windows-clangcl.toolchain.cmake`). `XWIN_DIR` defaults to `~/xwin`; create it with
+  `xwin --accept-license --arch x86_64,aarch64 splat --output ~/xwin`. Not auto-deployed either.
 
 ## CMake Usage
 

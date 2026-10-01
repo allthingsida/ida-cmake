@@ -8,7 +8,13 @@
 # Usage: cmake -P cmake/ci.cmake
 #
 # Environment:
-#   IDASDK - Path to IDA SDK (required, ida-cmake must be at $IDASDK/ida-cmake)
+#   IDASDK           - Path to IDA SDK (required, ida-cmake must be at $IDASDK/ida-cmake)
+#   IDA_CI_ARCH      - Windows host only: x64 (default) or ARM64
+#   IDA_CI_TOOLCHAIN - optional CMake toolchain file; builds with Ninja + Release
+#                      instead of the host defaults (e.g. the Linux -> Windows
+#                      toolchains/x64-windows-clangcl.toolchain.cmake)
+#   IDA_CI_BUILD_DIR - optional root for the build trees (default: build-ci/
+#                      inside ida-cmake)
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -29,8 +35,19 @@ message(STATUS "IDASDK: ${IDASDK}")
 
 # Detect generator and build type args. On Windows the target architecture can
 # be overridden via the IDA_CI_ARCH environment variable (x64 or ARM64) to
-# exercise Windows-on-ARM cross-builds; it defaults to x64.
-if(WIN32)
+# exercise Windows-on-ARM cross-builds; it defaults to x64. A toolchain file
+# (IDA_CI_TOOLCHAIN) takes precedence over both host branches.
+set(_CI_TOOLCHAIN "$ENV{IDA_CI_TOOLCHAIN}")
+if(_CI_TOOLCHAIN)
+    get_filename_component(_CI_TOOLCHAIN "${_CI_TOOLCHAIN}" ABSOLUTE)
+    if(NOT EXISTS "${_CI_TOOLCHAIN}")
+        message(FATAL_ERROR "IDA_CI_TOOLCHAIN does not exist: ${_CI_TOOLCHAIN}")
+    endif()
+    set(GENERATOR_ARGS -G Ninja -DCMAKE_BUILD_TYPE=Release
+        "-DCMAKE_TOOLCHAIN_FILE=${_CI_TOOLCHAIN}")
+    set(BUILD_ARGS "")
+    message(STATUS "Toolchain: ${_CI_TOOLCHAIN}")
+elseif(WIN32)
     set(_CI_ARCH "$ENV{IDA_CI_ARCH}")
     if(NOT _CI_ARCH)
         set(_CI_ARCH "x64")
@@ -54,12 +71,18 @@ set(TEMPLATES
     idalib-vanilla
 )
 
+set(_CI_BUILD_ROOT "$ENV{IDA_CI_BUILD_DIR}")
+if(NOT _CI_BUILD_ROOT)
+    set(_CI_BUILD_ROOT "${IDA_CMAKE_ROOT}/build-ci")
+endif()
+message(STATUS "Build root: ${_CI_BUILD_ROOT}")
+
 set(FAILED_TEMPLATES "")
 set(PASSED_TEMPLATES "")
 
 foreach(TEMPLATE ${TEMPLATES})
     set(TEMPLATE_DIR "${IDA_CMAKE_ROOT}/templates/${TEMPLATE}")
-    set(BUILD_DIR "${IDA_CMAKE_ROOT}/build-ci/${TEMPLATE}")
+    set(BUILD_DIR "${_CI_BUILD_ROOT}/${TEMPLATE}")
 
     message(STATUS "")
     message(STATUS "-------------------------------------------")

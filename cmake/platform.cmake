@@ -25,8 +25,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         set(IDA_ARCH "x86")
     endif()
 
-    # Compiler detection for Windows
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    # Compiler detection for Windows. clang-cl (Clang with the MSVC driver, e.g.
+    # the Linux/macOS -> Windows toolchains in toolchains/) is MSVC-compatible:
+    # same ABI, same SDK libraries, same static CRT.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"
+            OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+                AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"))
         set(IDA_COMPILER "vc")
         set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND MINGW)
@@ -142,9 +146,10 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(IDA_STATIC_EXT ".a")
 endif()
 
-# Detect cross-compilation (target architecture differs from host). Used to
-# avoid deploying cross-built binaries (e.g. ARM64 addons built on an x64 host)
-# into the host IDA installation, where they would not load.
+# Detect cross-compilation (target OS or architecture differs from host). Used
+# to avoid deploying cross-built binaries (e.g. ARM64 addons built on an x64
+# host, or Windows addons built on Linux) into the host IDA installation, where
+# they would not load.
 string(TOLOWER "${CMAKE_HOST_SYSTEM_PROCESSOR}" _ida_host_proc)
 if(_ida_host_proc MATCHES "arm64|aarch64")
     set(_ida_host_arch "arm64")
@@ -155,7 +160,9 @@ set(_ida_target_arch "${IDA_ARCH}")
 if(_ida_target_arch STREQUAL "x86")
     set(_ida_target_arch "x64")  # 32-bit shares the x64 host toolchain/dir
 endif()
-if(IDA_ARCH STREQUAL "universal" OR _ida_target_arch STREQUAL _ida_host_arch)
+if(NOT CMAKE_HOST_SYSTEM_NAME STREQUAL CMAKE_SYSTEM_NAME)
+    set(IDA_IS_CROSS_COMPILE TRUE)
+elseif(IDA_ARCH STREQUAL "universal" OR _ida_target_arch STREQUAL _ida_host_arch)
     set(IDA_IS_CROSS_COMPILE FALSE)
 else()
     set(IDA_IS_CROSS_COMPILE TRUE)
