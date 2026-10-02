@@ -186,5 +186,16 @@ target_compile_definitions(ida_platform_settings INTERFACE
     $<$<PLATFORM_ID:Windows>:WIN32 _WINDOWS>
 )
 
+# Processor macros. The SDK headers test IDA's own __ARM__ (any ARM64 target)
+# and __X86__ (32-bit x86 only), e.g. pro.h's va_list handling; compilers only
+# predefine __aarch64__/__arm__/__i386__, so they have to come from here.
+# A macOS universal build compiles both architectures in one pass and cannot
+# take a per-architecture define this way, so it gets neither.
+if(IDA_ARCH STREQUAL "arm64")
+    target_compile_definitions(ida_platform_settings INTERFACE __ARM__)
+elseif(IDA_ARCH STREQUAL "x86")
+    target_compile_definitions(ida_platform_settings INTERFACE __X86__)
+endif()
+
 # Export platform variables for backward compatibility
 # Variables are already in the correct scope when included
