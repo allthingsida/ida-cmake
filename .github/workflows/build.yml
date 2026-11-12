@@ -31,11 +31,12 @@ jobs:
       matrix:
         os: [Linux, macOS, Windows]
         # SDK versions from https://github.com/HexRaysSA/ida-sdk (git tags).
-        # Pin the latest SDK packaging (-sdk.N) per IDA version; 9.4 has only
-        # -release so far. 9.1 is intentionally absent: the repo has no 9.1 tag
-        # (earliest is 9.2). 9.2 still uses the old compiler-named lib layout,
-        # exercising ida-cmake's lib-dir fallback; 9.3/9.4 use the new layout.
-        sdk: [v9.2.0-sdk.1, v9.3.1-sdk.1, v9.4.0-release]
+        # Pin the latest SDK packaging (-sdk.N) per IDA version; 9.4/9.5 have
+        # only -release so far. 9.1 is intentionally absent: the repo has no 9.1
+        # tag (earliest is 9.2). 9.2 still uses the old compiler-named lib layout,
+        # exercising ida-cmake's lib-dir fallback; 9.3+ use the new layout. 9.5
+        # ships macOS link stubs (libida.tbd) instead of libida.dylib.
+        sdk: [v9.2.0-sdk.1, v9.3.1-sdk.1, v9.4.0-release, v9.5.0-release]
         include:
           - os: Linux
             runner: ubuntu-latest
@@ -91,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sdk: [v9.3.1-sdk.1, v9.4.0-release]
+        sdk: [v9.3.1-sdk.1, v9.4.0-release, v9.5.0-release]
     env:
       IDASDK: ${{ github.workspace }}/ida-sdk
     steps:
@@ -108,20 +109,25 @@ jobs:
         shell: bash
         run: cmake -P "${IDASDK}/ida-cmake/cmake/ci.cmake"
 
-  # macOS universal binary support (Issue #19).
+  # macOS universal binary support (Issue #19). 9.4 lipo-merges the per-arch
+  # .dylib files; 9.5 links its multi-arch .tbd stub directly.
   macos-universal:
-    name: Build (macOS Universal, v9.4.0-release)
+    name: Build (macOS Universal, ${{ matrix.sdk }})
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [v9.4.0-release, v9.5.0-release]
     env:
       IDASDK: ${{ github.workspace }}/ida-sdk
     steps:
       - name: Checkout ida-cmake
         uses: actions/checkout@v4
 
-      - name: Setup IDA SDK 9.4 with our ida-cmake
+      - name: Setup IDA SDK (${{ matrix.sdk }}) with our ida-cmake
         shell: bash
         run: |
-          git clone --branch v9.4.0-release --depth 1 https://github.com/HexRaysSA/ida-sdk ida-sdk
+          git clone --branch ${{ matrix.sdk }} --depth 1 https://github.com/HexRaysSA/ida-sdk ida-sdk
           git clone --local . "${IDASDK}/ida-cmake"
 
       - name: Build plugin template (universal binary)

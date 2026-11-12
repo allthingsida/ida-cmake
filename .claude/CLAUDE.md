@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-ida-cmake is a CMake build system for developing IDA Pro addons (plugins, loaders, processor modules, and standalone idalib applications) using the IDA SDK 9.2+.
+ida-cmake is a CMake build system for developing IDA Pro addons (plugins, loaders, processor modules, and standalone idalib applications) using the IDA SDK 9.2+ (tested through 9.5).
 
 ## Build Commands
 
@@ -87,7 +87,7 @@ Located in `templates/`:
 2. **C++17 required**: Set via `ida_addon_base` interface library
 3. **Auto-deployment**: Addons are automatically copied to `$IDABIN/plugins/`, `loaders/`, or `procs/`
 4. **Warning suppression**: IDA SDK warnings are suppressed via `ida_disable_warnings()`
-5. **macOS universal binaries**: Automatic `lipo` merging when `CMAKE_OSX_ARCHITECTURES` includes multiple architectures
+5. **macOS link libraries**: `lib<name>.tbd` stubs (SDK 9.5+) are preferred over `lib<name>.dylib`. Universal builds (`CMAKE_OSX_ARCHITECTURES` with several archs) link the multi-arch `.tbd` directly, or `lipo`-merge the per-arch `.dylib` files on older SDKs
 
 ## Plugin Metadata (IDA 9.x)
 

@@ -54,9 +54,13 @@ if(IDA_UNIVERSAL_BINARY)
     set(_ida_arch_map_arm64 "arm64")
     set(_ida_arch_map_x86_64 "x64")
 
-    # Create universal libraries for each IDA library
+    # Create universal libraries for each IDA library. IDA 9.5+ SDKs ship
+    # text-based stubs (lib<name>.tbd) that already declare every arch: link
+    # one directly (lipo cannot merge them). Older SDKs ship per-arch .dylib
+    # files, which are lipo-merged.
     foreach(_lib_basename "ida" "idalib")
         set(_arch_libs "")
+        set(_tbd_lib "")
         foreach(_arch ${CMAKE_OSX_ARCHITECTURES})
             set(_ida_arch "${_ida_arch_map_${_arch}}")
             if(NOT _ida_arch)
@@ -67,16 +71,22 @@ if(IDA_UNIVERSAL_BINARY)
             if(NOT EXISTS "${_lib_dir}")
                 set(_lib_dir "${IDASDK}/lib/${_ida_arch}_${IDA_PLATFORM_NAME}_${IDA_COMPILER}_64")
             endif()
+            if(NOT _tbd_lib AND EXISTS "${_lib_dir}/lib${_lib_basename}.tbd")
+                set(_tbd_lib "${_lib_dir}/lib${_lib_basename}.tbd")
+            endif()
             set(_lib_path "${_lib_dir}/lib${_lib_basename}.dylib")
 
-            if(NOT EXISTS "${_lib_path}")
-                message(WARNING "Library not found for ${_arch}: ${_lib_path}")
-            else()
+            if(EXISTS "${_lib_path}")
                 list(APPEND _arch_libs "${_lib_path}")
+            elseif(NOT EXISTS "${_lib_dir}/lib${_lib_basename}.tbd")
+                message(WARNING "Library not found for ${_arch}: ${_lib_path}")
             endif()
         endforeach()
 
-        if(_arch_libs)
+        if(_tbd_lib)
+            message(STATUS "Using universal ${_lib_basename} stub: ${_tbd_lib}")
+            set(IDA_${_lib_basename}_UNIVERSAL_LIB "${_tbd_lib}" CACHE INTERNAL "")
+        elseif(_arch_libs)
             # Create output directory for merged libraries
             set(_merged_lib_dir "${CMAKE_BINARY_DIR}/ida-universal-libs")
             file(MAKE_DIRECTORY "${_merged_lib_dir}")

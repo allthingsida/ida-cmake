@@ -22,7 +22,7 @@ Both approaches are fully supported. Choose based on your preference!
 ### 1. Prerequisites
 
 - CMake 3.27 or later
-- IDA SDK 9.2, 9.3, or 9.4 (set `IDASDK` environment variable, or pass `-DIDASDK=<path>` per build)
+- IDA SDK 9.2, 9.3, 9.4, or 9.5 (set `IDASDK` environment variable, or pass `-DIDASDK=<path>` per build)
 - Visual Studio 2022 (Windows) / GCC/Clang (Linux/macOS)
 - Optional, to build Windows addons on Linux/macOS: Clang 19+ and xwin (see
   [Windows Addons from Linux or macOS](#windows-addons-from-linux-or-macos-x64-and-arm64))
@@ -362,12 +362,12 @@ The agent provides expertise in:
 
 ### macOS Universal Binaries
 
-macOS universal binaries (combining arm64 and x86_64) are **fully supported** via automatic library merging with `lipo`.
+macOS universal binaries (combining arm64 and x86_64) are **fully supported**: IDA 9.5+ SDKs ship multi-arch link stubs (`.tbd`) that are linked directly; older SDKs ship per-arch `.dylib` files that are merged with `lipo`.
 
 **How it works:** When you set `CMAKE_OSX_ARCHITECTURES` to multiple architectures, ida-cmake automatically:
-1. Detects architecture-specific IDA SDK libraries
-2. Merges them into universal libraries using `lipo` at configure time
-3. Links your addon against the merged universal libraries
+1. Detects the IDA SDK link libraries for each architecture
+2. With `.tbd` stubs (SDK 9.5+), links the stub as is; with `.dylib` files, merges them into universal libraries using `lipo` at configure time
+3. Links your addon against the resulting universal libraries
 
 **Usage:**
 
@@ -386,7 +386,7 @@ lipo -info build/myplugin.dylib
 cmake -B build -DCMAKE_OSX_ARCHITECTURES=arm64  # or x86_64
 ```
 
-**Technical details:** The IDA SDK provides architecture-specific libraries (`lib/arm64_mac_clang_64/libida.dylib` and `lib/x64_mac_clang_64/libida.dylib`). ida-cmake uses `lipo` to merge these into universal libraries stored in `build/ida-universal-libs/`, which are then linked to your addon.
+**Technical details:** SDKs up to 9.4 provide architecture-specific libraries (e.g. `lib/arm64_mac_64/libida.dylib` and `lib/x64_mac_64/libida.dylib`; `*_mac_clang_64` in older SDKs). ida-cmake uses `lipo` to merge these into universal libraries stored in `build/ida-universal-libs/`, which are then linked to your addon. SDK 9.5 replaces them with text-based stubs (`libida.tbd`, `libidalib.tbd`) that already declare both architectures, so no merge is needed. On every macOS build, ida-cmake links `lib<name>.tbd` when present and falls back to `lib<name>.dylib`.
 
 ### Windows on ARM (ARM64)
 

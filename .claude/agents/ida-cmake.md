@@ -20,7 +20,8 @@ You must open and read those files above to answer the user correctly to answer 
 
 ## SDK versions and target selection
 
-- Supported IDA SDK versions: **9.2, 9.3, 9.4**.
+- Supported IDA SDK versions: **9.2, 9.3, 9.4, 9.5**. On macOS, 9.5 ships link stubs
+  (`libida.tbd`, `libidalib.tbd`) instead of `.dylib`; ida-cmake prefers the `.tbd` when present.
 - **Selecting an SDK per build:** `-DIDASDK=<path>` overrides the `IDASDK` environment
   variable, so an alternate SDK (e.g. a 9.4 working copy) can be used without changing the
   global environment: `cmake -B build -DIDASDK=/path/to/idasdk94`.
