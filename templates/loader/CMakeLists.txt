@@ -20,6 +20,10 @@ file(TO_NATIVE_PATH "${SAMPLE_FILE}" SAMPLE_FILE)
 ida_add_loader(myloader
     SOURCES
         loader.cpp
+    # Debugging: F5 in Visual Studio (or VS Code) starts IDA with these arguments.
+    # Common additions: -c (new database) -A (no dialogs) -T<loader description> (force this loader)
     DEBUG_ARGS
         "${SAMPLE_FILE}"
+    # DEBUG_PROGRAM "${IDABIN}/idat.exe"              # optional: text-mode IDA (default: ida.exe)
+    # DEBUG_WORKING_DIR "${CMAKE_CURRENT_SOURCE_DIR}"  # optional: this is the default
 )

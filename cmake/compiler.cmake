@@ -33,6 +33,10 @@ if(MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     set(IDA_CLANG_CL TRUE)
 endif()
 
+if(MSVC)
+    string(REPLACE "/EHsc" "/EHs" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+endif()
+
 # Platform-specific compiler configurations
 if(MSVC)
     # MSVC specific flags
@@ -40,7 +44,7 @@ if(MSVC)
         /W3             # Warning level 3
         /GF             # String pooling
         /Gy             # Function-level linking
-        /EHsc           # C++ exceptions
+        /EHs
         /permissive-    # Standards conformance
         /Zc:__cplusplus # Report correct __cplusplus
         /utf-8          # UTF-8 source and execution character sets

@@ -318,6 +318,8 @@ function(ida_add_plugin NAME)
             AUTORCC ON
             AUTOUIC ON
         )
+        # Windows + IDA 9.5+ SDK + stock Qt: bind to IDA's Qt via the SDK's import libraries
+        ida_qt_use_sdk_import_libs(${NAME} ${PLUGIN_QT_COMPONENTS})
     endif()
 
     # Post-build: Copy JSON file and flatten multi-config if metadata enabled

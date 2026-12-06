@@ -24,6 +24,10 @@ ida_add_procmod(i51
     INCLUDES
         ${IDASDK}/module  # For ../idaidp.hpp, ../iohandler.hpp and ../mergecmn.cpp
     OUTPUT_NAME i51
+    # Debugging: F5 in Visual Studio (or VS Code) starts IDA with these arguments.
+    # -c (new database) -A (no dialogs); add -pi51 <input file> to load a binary with this processor
     DEBUG_ARGS
-        "-c -A"  # Common processor module debug args
+        "-c -A"
+    # DEBUG_PROGRAM "${IDABIN}/idat.exe"              # optional: text-mode IDA (default: ida.exe)
+    # DEBUG_WORKING_DIR "${CMAKE_CURRENT_SOURCE_DIR}"  # optional: this is the default
 )

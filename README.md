@@ -122,6 +122,7 @@ Creates an IDA file loader.
 ```cmake
 ida_add_loader(myloader
     SOURCES loader.cpp
+    DEBUG_ARGS "-c -A -Tmyloader C:/samples/input.bin"  # Optional: force this loader on a sample
 )
 ```
 
@@ -131,8 +132,24 @@ Creates an IDA processor module.
 ```cmake
 ida_add_procmod(myproc
     SOURCES ana.cpp emu.cpp out.cpp
+    DEBUG_ARGS "-c -A -pmyproc C:/samples/firmware.bin"  # Optional: force this processor
 )
 ```
+
+#### Debugging options (plugins, loaders, processor modules)
+
+All three accept the same options to launch IDA under the debugger:
+
+| Option | Meaning | Default |
+|---|---|---|
+| `DEBUG_ARGS` | IDA command line | (none) |
+| `DEBUG_PROGRAM` | Program to start, e.g. `${IDABIN}/idat.exe` for text mode | `${IDABIN}/ida.exe` (`ida` on Linux/macOS) |
+| `DEBUG_WORKING_DIR` | Working directory | the project's source directory |
+
+Any of them turns on Visual Studio's debugger settings for the target (`LocalDebuggerCommand`,
+`...CommandArguments`, `...WorkingDirectory`, every configuration). A `.vscode/launch.json` and `tasks.json` are
+generated once per source directory, for the first such target (an existing `launch.json` is never overwritten).
+`ida_add_idalib(TYPE EXECUTABLE)` takes `DEBUG_ARGS` and `DEBUG_WORKING_DIR` and debugs the executable itself.
 
 #### `ida_add_idalib(name ...)`
 Creates a target using IDA as a library. Can build executables, shared libraries, or static libraries. For vanilla CMake approach, see [`templates/idalib-vanilla/`](templates/idalib-vanilla/).
@@ -159,9 +176,37 @@ ida_add_idalib(mystatic
 
 ## Qt Plugin Support
 
-Building Qt plugins (`qproject`, `qwindow`) requires Qt 6.8.2 with `QT_NAMESPACE=QT`. ida-cmake provides automated building:
+A Qt plugin must be compiled against the same Qt version as IDA, built with `QT_NAMESPACE=QT`.
+ida-cmake picks the version from the SDK:
+
+| IDA SDK | IDA's Qt |
+|---|---|
+| 9.2 – 9.4 | 6.8.2 |
+| 9.5 | 6.12.0 |
+
+Override with `-DIDA_QT_VERSION=<x.y.z>` if needed.
+
+**Windows: no Qt build needed when the SDK ships Qt import libraries.** The IDA SDKs 9.2, 9.3 and 9.5
+(and 9.0) ship import libraries for IDA's own (namespaced) Qt DLLs in `lib/<arch>_win_qt`; the GitHub
+`ida-sdk` 9.4 release does not. Point CMake at a **stock** Qt of the same version (from the Qt online
+installer, e.g. `C:\Qt\6.12.0\msvc2022_64` for 9.5, `C:\Qt\6.8.2\msvc2022_64` for 9.2/9.3) for headers and `moc`:
 
 ```bash
+cmake -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/msvc2022_64
+cmake --build build --config Release
+```
+
+`ida_add_plugin(... TYPE QT ...)` then compiles the plugin with `QT_NAMESPACE=QT` and links
+`Qt6::<component>` against the SDK's import libraries, so the plugin binds to IDA's Qt DLLs. A Qt that is
+already namespaced is used as is. Transitive Qt modules are redirected too. A module the SDK has no import
+library for (e.g. `Qt6OpenGL.lib` before 9.5) draws a warning and fails to link if the plugin uses it. A stock
+Qt cannot be used without this route: its global `qstrlen`/`qstrdup` clash with IDA's `pro.h`. Turn this off with `-DIDA_QT_USE_SDK_IMPORT_LIBS=OFF`; for your own targets call
+`ida_qt_use_sdk_import_libs(<target> Core Gui Widgets ...)`.
+
+**Otherwise (older SDKs, Linux, macOS): build a namespaced Qt from source.** Opt in, then build once:
+
+```bash
+cmake -B build -DIDA_CMAKE_ENABLE_QT_BUILD=ON
 cmake --build build --target build_qt  # One-time: ~1-2 hours, ~2GB
 cmake -B build                          # Reconfigure to detect Qt
 cmake --build build --config Release    # Build with Qt support
@@ -172,12 +217,17 @@ Qt installs to `build/qt-install/` and is auto-detected for future builds. Qt pl
 **Using Qt in your plugin:**
 ```cmake
 ida_add_plugin(my_qt_plugin
+    TYPE QT
+    QT_COMPONENTS Core Gui Widgets
     SOURCES main.cpp
-    LIBRARIES Qt6::Core Qt6::Gui Qt6::Widgets
 )
 ```
 
-**External Qt:** Set `CMAKE_PREFIX_PATH` or `Qt6_DIR` to a Qt 6.8.x installation built with `QT_NAMESPACE=QT`. Standard Qt installations won't work.
+`TYPE QT` finds the components, enables AUTOMOC/AUTOUIC/AUTORCC and applies the SDK import libraries above.
+
+**External Qt:** Set `CMAKE_PREFIX_PATH` or `Qt6_DIR` to a Qt installation of IDA's version built with
+`QT_NAMESPACE=QT`. A standard (non-namespaced) Qt works only through the SDK import libraries above
+(Windows, SDKs that ship them).
 
 > **Note:** The `build_qt` target requires Ninja. If unavailable, edit `cmake/QtSupport.cmake` and change `CMAKE_GENERATOR Ninja` to `CMAKE_GENERATOR "NMake Makefiles"`.
 
@@ -331,32 +381,6 @@ cd my-plugin
 cmake -B build
 cmake --build build
 ```
-
-## AI/Claude Agent Support
-
-ida-cmake includes built-in support for AI-assisted development with Claude. When starting a new project from a template or adding to an existing project:
-
-```bash
-# After configuring your project
-cmake -B build
-
-# Install the ida-cmake agent and CLAUDE.md to your project
-cmake --build build --target install_idacmake_agent
-```
-
-This will:
-- Install `.claude/agents/ida-cmake.md` - Specialized agent for IDA SDK builds
-- Create `CLAUDE.md` - Project context file with your addon name
-- Enable AI assistance for build configuration, troubleshooting, and SDK usage
-
-The agent provides expertise in:
-- CMake configuration for IDA addons
-- Platform-specific build issues
-- IDA SDK API usage and examples
-- Debugging setup for VS Code and Visual Studio
-- GitHub Actions CI/CD workflow setup
-- Multi-platform release pipelines
-- `ida-plugin.json` metadata file generation
 
 ## Platform-Specific Notes
 
